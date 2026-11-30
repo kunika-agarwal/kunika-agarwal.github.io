@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Clue</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6f1e7; --card:#fffdf8; --ink:#1f1b16; --muted:#7a7064;
+    --line:#e3d9c8; --accent:#c2552d; --good:#2f7d4f; --bad:#b3362b; --tile:#fff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16130f; --card:#201c17; --ink:#f3ece0; --muted:#a39886;
+      --line:#3a332a; --accent:#e5784d; --good:#5cbf83; --bad:#e46a5d; --tile:#2a251f; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;
+    min-height:100vh;display:flex;justify-content:center;padding:24px 16px 60px}
+  .wrap{width:100%;max-width:560px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+  .logo{font-family:Fraunces,serif;font-weight:700;font-size:26px;letter-spacing:-.5px}
+  .logo span{color:var(--accent)}
+  .nav button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;
+    padding:7px 14px;font:500 14px Inter,sans-serif;cursor:pointer;margin-left:6px}
+  .nav button:hover{border-color:var(--accent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 24px}
+  .meta{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-bottom:18px}
+  .daynav{display:flex;gap:6px}
+  .daynav button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:0 4px}
+  .daynav button:disabled{opacity:.25;cursor:default}
+  .clue{font-family:Fraunces,serif;font-size:30px;line-height:1.25;font-weight:500;margin:0 0 6px}
+  .clue u{text-decoration-color:var(--accent);text-decoration-thickness:3px;text-underline-offset:6px}
+  .enum{color:var(--muted);font-family:Fraunces,serif;font-size:22px}
+  .tiles{display:flex;flex-wrap:wrap;gap:6px;margin:26px 0 8px;position:relative;cursor:text}
+  .tile{width:44px;height:52px;border:2px solid var(--line);border-radius:10px;background:var(--tile);
+    display:flex;align-items:center;justify-content:center;font:600 24px Inter,sans-serif;text-transform:uppercase;
+    transition:border-color .15s, transform .15s}
+  .tile.cur{border-color:var(--accent)}
+  .tile.given{color:var(--accent)}
+  .gap{width:14px}
+  .tiles.good .tile{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--tile))}
+  .tiles.shake{animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+  #hiddenInput{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:none;font-size:16px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .btn{border:none;border-radius:12px;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer}
+  .primary{background:var(--accent);color:#fff}
+  .ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+  .btn:disabled{opacity:.4;cursor:default}
+  .msg{min-height:22px;margin-top:12px;font-size:14px}
+  .msg.bad{color:var(--bad)} .msg.good{color:var(--good)}
+  .hints{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+  .hint{background:var(--bg);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.45}
+  .hint b{color:var(--accent);margin-right:6px}
+  .done{margin-top:22px;border-top:1px solid var(--line);padding-top:18px;line-height:1.55}
+  .done h3{font-family:Fraunces,serif;margin:0 0 6px;font-size:20px}
+  .stats{display:flex;gap:10px;margin-top:16px}
+  .stat{flex:1;background:var(--bg);border-radius:12px;padding:12px;text-align:center}
+  .stat .n{font-family:Fraunces,serif;font-size:26px;font-weight:700}
+  .stat .l{font-size:12px;color:var(--muted)}
+  .empty{text-align:center;color:var(--muted);padding:30px 0}
+  .archive{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .arch{border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:var(--bg)}
+  .arch:hover{border-color:var(--accent)}
+  .arch .d{font-weight:600;font-size:14px}
+  .arch .s{font-size:12px;color:var(--muted);margin-top:3px}
+  .hidden{display:none}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">One<span>Clue</span></div>
+    <div class="nav">
+      <button id="todayBtn">Today</button>
+      <button id="archiveBtn">Archive</button>
+    </div>
+  </header>
+
+  <div class="card" id="puzzleView">
+    <div class="meta">
+      <span id="dateLabel"></span>
+      <span class="daynav"><button id="prevBtn" title="Previous day">‹</button><button id="nextBtn" title="Next day">›</button></span>
+    </div>
+    <div id="puzzle"></div>
+  </div>
+
+  <div class="card hidden" id="archiveView">
+    <div class="meta"><span>All clues so far</span></div>
+    <div class="archive" id="archiveList"></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="stStreak">0</div><div class="l">Day streak</div></div>
+    <div class="stat"><div class="n" id="stSolved">0</div><div class="l">Solved</div></div>
+    <div class="stat"><div class="n" id="stClean">0</div><div class="l">No hints</div></div>
+  </div>
+  <footer>Progress is saved in this browser.</footer>
+</div>
+
+<script src="clues.js"></script>
+<script>
+(function(){
+  // ---------- dates ----------
+  const pad = n => String(n).padStart(2,"0");
+  const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  const parse = s => { const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); };
+  const addDays = (s,n) => { const d=parse(s); d.setDate(d.getDate()+n); return ymd(d); };
+  const today = ymd(new Date());
+  const pretty = s => parse(s).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+  // ---------- build the date -> clue map ----------
+  const bank = {};
+  const raw = Array.isArray(window.CLUES) ? window.CLUES : [];
+  raw.filter(c=>c.date).forEach(c=>{ bank[c.date]=c; });
+  let cursor = window.START_DATE || today;
+  raw.filter(c=>!c.date).forEach(c=>{
+    while(bank[cursor]) cursor = addDays(cursor,1);
+    bank[cursor] = Object.assign({}, c, {date: cursor});
+    cursor = addDays(cursor,1);
+  });
+  const allDates = Object.keys(bank).sort();
+  const playable = allDates.filter(d => d <= today);
+
+  // ---------- storage ----------
+  const KEY = "oneclue-progress";
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ store = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} };
+  const stateFor = d => store[d] || (store[d] = {hints:0, solved:false, revealed:false, guess:""});
+
+  // ---------- helpers ----------
+  const clean = s => (s||"").toUpperCase().replace(/[^A-Z]/g,"");
+  const enumOf = ans => "(" + ans.trim().split(/[\s]+/).map(w=>clean(w).length).join(",") + ")";
+  const esc = s => String(s).replace(/[&<>"]/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  function clueHTML(c, showDef){
+    const text = esc(c.clue);
+    if(!showDef || !c.definition) return text;
+    const def = esc(c.definition);
+    const i = text.toLowerCase().indexOf(def.toLowerCase());
+    if(i<0) return text;
+    return text.slice(0,i)+"<u>"+text.slice(i,i+def.length)+"</u>"+text.slice(i+def.length);
+  }
+
+  // ---------- render a day ----------
+  let current = null;
+  const $ = id => document.getElementById(id);
+
+  function show(date){
+    $("archiveView").classList.add("hidden");
+    $("puzzleView").classList.remove("hidden");
+    current = date;
+    const idx = playable.indexOf(date);
+    $("prevBtn").disabled = idx <= 0;
+    $("nextBtn").disabled = idx < 0 || idx >= playable.length-1;
+    $("dateLabel").textContent = pretty(date) + (date===today ? " · Today" : "");
+    const c = bank[date];
+    const box = $("puzzle");
+    if(!c || date > today){
+      box.innerHTML = '<div class="empty">No clue for this day yet.'+
+        (playable.length ? '<br><br><button class="btn ghost" id="lastBtn">Play the latest clue</button>' : '')+'</div>';
+      const lb = $("lastBtn"); if(lb) lb.onclick = ()=>go(playable[playable.length-1]);
+      return;
+    }
+    const st = stateFor(date);
+    const words = c.answer.trim().split(/\s+/).map(clean);
+    const total = words.join("").length;
+    const finished = st.solved || st.revealed;
+    const hints = c.hints || [];
+
+    let tiles = "";
+    let k = 0;
+    words.forEach((w,wi)=>{
+      if(wi) tiles += '<div class="gap"></div>';
+      for(let i=0;i<w.length;i++){ tiles += '<div class="tile" data-i="'+k+'"></div>'; k++; }
+    });
+
+    box.innerHTML =
+      '<p class="clue">'+clueHTML(c, finished)+' <span class="enum">'+enumOf(c.answer)+'</span></p>'+
+      (c.setter ? '<div style="color:var(--muted);font-size:13px">by '+esc(c.setter)+'</div>' : '')+
+      '<div class="tiles'+(st.solved?' good':'')+'" id="tiles">'+tiles+
+        (finished ? '' : '<input id="hiddenInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="'+total+'">')+
+      '</div>'+
+      '<div class="msg" id="msg"></div>'+
+      (finished ? '' :
+        '<div class="actions">'+
+          '<button class="btn primary" id="checkBtn">Check</button>'+
+          '<button class="btn ghost" id="hintBtn"></button>'+
+          '<button class="btn ghost" id="revealBtn">Reveal</button>'+
+        '</div>')+
+      '<div class="hints" id="hints"></div>'+
+      (finished ?
+        '<div class="done"><h3>'+(st.solved ? (st.hints ? "Solved with "+st.hints+" hint"+(st.hints>1?"s":"") : "Solved clean!") : "Answer revealed")+'</h3>'+
+        esc(c.explanation||"")+'</div>' : '');
+
+    const tileEls = [...box.querySelectorAll(".tile")];
+    function paint(){
+      const g = finished ? words.join("") : clean(st.guess);
+      tileEls.forEach((t,i)=>{
+        t.textContent = g[i] || "";
+        t.classList.toggle("cur", !finished && i===g.length);
+      });
+    }
+    function renderHints(){
+      const shown = finished ? hints.length : st.hints;
+      $("hints").innerHTML = hints.slice(0,shown).map((h,i)=>'<div class="hint"><b>Hint '+(i+1)+'</b>'+esc(h)+'</div>').join("");
+      const hb = $("hintBtn");
+      if(hb){
+        hb.textContent = st.hints < hints.length ? "Hint ("+(hints.length-st.hints)+" left)" : "No more hints";
+        hb.disabled = st.hints >= hints.length;
+      }
+    }
+    paint(); renderHints();
+    if(finished){ updateStats(); return; }
+
+    const inp = $("hiddenInput");
+    inp.value = clean(st.guess);
+    setTimeout(()=>inp.focus({preventScroll:true}),50);
+    inp.addEventListener("input",()=>{
+      inp.value = clean(inp.value).slice(0,total);
+      st.guess = inp.value; save(); paint(); $("msg").textContent="";
+    });
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter") check(); });
+
+    function check(){
+      const g = clean(st.guess);
+      const m = $("msg");
+      if(g.length < total){ m.className="msg bad"; m.textContent="Fill in all "+total+" letters."; return; }
+      if(g === words.join("")){
+        st.solved = true; save(); show(date);
+      } else {
+        m.className="msg bad"; m.textContent="Not quite. Try again or take a hint.";
+        const t=$("tiles"); t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake");
+      }
+    }
+    $("checkBtn").onclick = check;
+    $("hintBtn").onclick = ()=>{ if(st.hints<hints.length){ st.hints++; save(); renderHints(); inp.focus(); } };
+    $("revealBtn").onclick = ()=>{ if(confirm("Reveal the answer? This breaks your streak.")){ st.revealed=true; save(); show(date);} };
+    updateStats();
+  }
+
+  // ---------- stats ----------
+  function updateStats(){
+    let solved=0, cleanN=0;
+    playable.forEach(d=>{ const s=store[d]; if(s&&s.solved){ solved++; if(!s.hints) cleanN++; } });
+    // streak: consecutive clue days ending today (or yesterday if today unsolved)
+    let streak=0;
+    for(let i=playable.length-1;i>=0;i--){
+      const d=playable[i], s=store[d];
+      if(s && s.solved){ streak++; continue; }
+      if(d===today && !(s && s.revealed)) continue;
+      break;
+    }
+    $("stStreak").textContent=streak; $("stSolved").textContent=solved; $("stClean").textContent=cleanN;
+  }
+
+  // ---------- archive ----------
+  function archive(){
+    $("puzzleView").classList.add("hidden");
+    $("archiveView").classList.remove("hidden");
+    const list = $("archiveList");
+    if(!playable.length){ list.innerHTML='<div class="empty">No clues yet.</div>'; return; }
+    list.innerHTML = playable.slice().reverse().map(d=>{
+      const s=store[d]||{};
+      const status = s.solved ? (s.hints ? "✓ solved, "+s.hints+" hint"+(s.hints>1?"s":"") : "✓ solved clean") : s.revealed ? "revealed" : "not played";
+      return '<div class="arch" data-d="'+d+'"><div class="d">'+parse(d).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})+'</div><div class="s">'+status+'</div></div>';
+    }).join("");
+    list.querySelectorAll(".arch").forEach(el=>el.onclick=()=>go(el.dataset.d));
+  }
+
+  // ---------- routing ----------
+  function go(d){ location.hash = d; }
+  function route(){
+    const h = location.hash.slice(1);
+    if(h==="archive") return archive();
+    show(/^\d{4}-\d{2}-\d{2}$/.test(h) ? h : today);
+  }
+  window.addEventListener("hashchange", route);
+  $("todayBtn").onclick = ()=>{ location.hash = today; };
+  $("archiveBtn").onclick = ()=>{ location.hash = "archive"; };
+  $("prevBtn").onclick = ()=>{ const i=playable.indexOf(current); if(i>0) go(playable[i-1]); };
+  $("nextBtn").onclick = ()=>{ const i=playable.indexOf(current); if(i>=0 && i<playable.length-1) go(playable[i+1]); };
+  route(); updateStats();
+})();
+</script>
+</body>
+</html>
